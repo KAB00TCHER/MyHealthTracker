@@ -595,9 +595,11 @@ function renderWeeklyReport(from, to) {
     </div>
 
 <div class="report-actions">
-  <button class="primary full" id="downloadReportPDF">
-    Скачать / Поделиться PDF
-  </button>
+<button class="primary full" id="downloadReportPDF">
+  ${["android", "ios"].includes(tg?.platform)
+    ? "Отправить PDF в чат с ботом"
+    : "Скачать PDF"}
+</button>
 
   <button class="secondary full" id="printReportNow">
     Печать
@@ -612,6 +614,9 @@ function renderWeeklyReport(from, to) {
   shell(html);
 
 // Генерация PDF с возможностью отправки через системное меню.
+
+const isTelegramMobile = ["android", "ios"].includes(tg?.platform);
+
 document.querySelector("#downloadReportPDF").addEventListener(
   "click",
   async () => {
@@ -619,7 +624,7 @@ document.querySelector("#downloadReportPDF").addEventListener(
     const report = document.querySelector(".print-report");
 
     if (!window.html2pdf) {
-      alert("Не удалось загрузить генератор PDF. Проверь подключение к интернету.");
+      alert("Не удалось загрузить генератор PDF.");
       return;
     }
 
@@ -658,54 +663,63 @@ document.querySelector("#downloadReportPDF").addEventListener(
         .from(report)
         .outputPdf("blob");
 
-      const file = new File(
-        [blob],
-        fileName,
-        { type: "application/pdf" }
-      );
+      if (isTelegramMobile) {
+        button.textContent = "Отправка в Telegram...";
 
-      // Если телефон поддерживает передачу файлов —
-      // открываем системное меню «Поделиться».
-      if (
-        navigator.share &&
-        navigator.canShare &&
-        navigator.canShare({ files: [file] })
-      ) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: "Отчёт о самочувствии"
-          });
+        const base64 = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
 
-          return;
-        } catch (shareError) {
-          if (shareError.name === "AbortError") {
-            return;
-          }
+          reader.onload = () => {
+            resolve(reader.result.split(",")[1]);
+          };
+
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+
+        await api("/api/report-pdf", {
+          method: "POST",
+          body: JSON.stringify({
+            fileName,
+            pdfBase64: base64
+          })
+        });
+
+        if (tg?.showAlert) {
+          tg.showAlert(
+            "PDF отправлен в чат с ботом. Открой чат, чтобы сохранить или переслать его."
+          );
+        } else {
+          alert("PDF отправлен в чат с ботом.");
         }
+
+      } else {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+
+        link.href = url;
+        link.download = fileName;
+
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
       }
-
-      // Запасной вариант: скачивание PDF.
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-
-      setTimeout(() => URL.revokeObjectURL(url), 30000);
 
     } catch (error) {
       console.error("Ошибка создания PDF:", error);
-      alert("Не удалось создать PDF. Попробуй ещё раз.");
+      alert("Не удалось создать или отправить PDF: " + error.message);
+
     } finally {
       button.disabled = false;
-      button.textContent = "Скачать / Поделиться PDF";
+      button.textContent = isTelegramMobile
+        ? "Отправить PDF в чат с ботом"
+        : "Скачать PDF";
     }
   }
 );
+
 
 document.querySelector("#printReportNow").addEventListener(
   "click",
