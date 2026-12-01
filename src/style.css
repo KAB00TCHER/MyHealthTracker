@@ -356,3 +356,176 @@
     gap: 0;
   }
 }
+
+
+
+/* Компактный отчёт для психолога */
+.print-report {
+  background: white;
+  color: #222;
+  font-size: 11pt;
+  line-height: 1.35;
+  padding: 0;
+}
+
+.report-cover {
+  margin-bottom: 20px;
+}
+
+.report-cover h1 {
+  font-size: 19pt;
+  margin: 0 0 8px;
+}
+
+.report-cover p {
+  margin: 3px 0;
+  color: #555;
+  font-size: 10pt;
+}
+
+.report-day {
+  padding: 0 0 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #ddd;
+}
+
+.report-day h2 {
+  font-size: 15pt;
+  margin: 0 0 10px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #bbb;
+  text-transform: capitalize;
+}
+
+.report-answer {
+  margin: 3px 0;
+  font-size: 10.5pt;
+}
+
+.report-events {
+  margin-top: 12px;
+}
+
+.report-events h3 {
+  font-size: 11pt;
+  margin: 0 0 5px;
+}
+
+.report-event {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 0;
+  font-size: 10pt;
+}
+
+.report-event span {
+  color: #555;
+  white-space: nowrap;
+}
+
+.report-empty {
+  color: #666;
+  font-size: 10pt;
+}
+
+.report-notes {
+  margin-top: 25px;
+}
+
+.report-notes h2 {
+  font-size: 16pt;
+  border-bottom: 1px solid #bbb;
+  padding-bottom: 6px;
+}
+
+.report-note {
+  margin: 12px 0;
+  break-inside: avoid;
+}
+
+.report-note b {
+  display: block;
+  font-size: 10pt;
+}
+
+.report-note span {
+  display: block;
+  color: #555;
+  font-size: 9.5pt;
+  margin-top: 2px;
+}
+
+.report-note p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 10.5pt;
+}
+
+.report-disclaimer {
+  margin-top: 25px;
+  color: #666;
+  font-size: 9pt;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body {
+    background: white !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .print-report,
+  .print-report * {
+    visibility: visible !important;
+  }
+
+  .print-report {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    font-size: 10pt;
+  }
+
+  .report-cover {
+    break-after: avoid;
+  }
+
+  .report-day {
+    break-after: page;
+    page-break-after: always;
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+
+  .report-day:last-of-type {
+    break-after: auto;
+    page-break-after: auto;
+  }
+
+  .report-notes {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .report-note {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .report-actions {
+    display: none !important;
+  }
+}
