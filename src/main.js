@@ -456,14 +456,15 @@ function renderHistory(adminMode = false) {
   });
 }
 
+
 function renderWeeklyReport(from, to) {
   const entries = (historyData.entries || [])
-    .filter(e => e.entry_date >= from && e.entry_date <= to)
+    .filter(entry => entry.entry_date >= from && entry.entry_date <= to)
     .sort((a, b) => a.entry_date.localeCompare(b.entry_date));
 
   const eventsInPeriod = (historyData.events || [])
-    .filter(e => {
-      const date = localDate(new Date(e.occurred_at));
+    .filter(event => {
+      const date = localDate(new Date(event.occurred_at));
       return date >= from && date <= to;
     })
     .sort((a, b) =>
@@ -495,104 +496,90 @@ function renderWeeklyReport(from, to) {
     year: "numeric"
   });
 
-  // Объединяем даты анкет и событий.
+  // Собираем все даты, за которые есть анкета или отметки.
   const dayKeys = [...new Set([
-    ...entries.map(e => e.entry_date),
-    ...eventsInPeriod.map(e => localDate(new Date(e.occurred_at)))
+    ...entries.map(entry => entry.entry_date),
+    ...eventsInPeriod.map(event =>
+      localDate(new Date(event.occurred_at))
+    )
   ])].sort();
 
   const daysHtml = dayKeys.map(date => {
-    const entry = entries.find(e => e.entry_date === date);
-    const dayEvents = eventsInPeriod.filter(
-      e => localDate(new Date(e.occurred_at)) === date
-    );
-
+    const entry = entries.find(item => item.entry_date === date);
     const answers = entry?.answers || {};
 
-    const shortAnswers = Object.entries(answers)
-      .filter(([key, value]) =>
+    const dayEvents = eventsInPeriod.filter(event =>
+      localDate(new Date(event.occurred_at)) === date
+    );
+
+    const shortAnswers = Object.entries(answers).filter(
+      ([key, value]) =>
         !noteKeys.includes(key) &&
         value !== "" &&
         value !== null &&
         value !== undefined
-      );
+    );
+
+    const dayNotes = Object.entries(answers).filter(
+      ([key, value]) =>
+        noteKeys.includes(key) &&
+        String(value ?? "").trim() !== ""
+    );
 
     return `
       <section class="report-day">
         <h2>${formatDate(date)}</h2>
 
-        ${shortAnswers.length
-          ? shortAnswers.map(([key, value]) => `
-              <div class="report-answer">
-                <b>${escapeHtml(labels[key] || key)}:</b>
-                ${escapeHtml(value)}
-              </div>
-            `).join("")
-          : `<p class="report-empty">Нет заполненных ответов анкеты.</p>`
-        }
+        <div class="report-answers">
+          ${shortAnswers.length
+            ? shortAnswers.map(([key, value]) => `
+                <div class="report-answer">
+                  <b>${escapeHtml(labels[key] || key)}:</b>
+                  ${escapeHtml(value)}
+                </div>
+              `).join("")
+            : `<p class="report-empty">Нет заполненных ответов анкеты.</p>`
+          }
+        </div>
 
         ${dayEvents.length ? `
           <div class="report-events">
             <h3>Отметки в течение дня</h3>
-            ${dayEvents.map(e => `
-              <div class="report-event">
-                <b>${names[e.event_type] || "Событие"} · ${e.value ?? "—"}/10</b>
-                <span>${new Date(e.occurred_at).toLocaleTimeString(
-                  "ru-RU",
-                  { hour: "2-digit", minute: "2-digit" }
-                )}</span>
-              </div>
+            ${dayEvents.map(event => {
+              const time = new Date(event.occurred_at).toLocaleTimeString(
+                "ru-RU",
+                { hour: "2-digit", minute: "2-digit" }
+              );
+
+              return `
+                <article class="report-event">
+                  <div>
+                    <b>${names[event.event_type] || "Событие"} · ${event.value ?? "—"}/10</b>
+                    <span>${time}</span>
+                  </div>
+                  ${String(event.note || "").trim()
+                    ? `<p>${escapeHtml(event.note)}</p>`
+                    : ""}
+                </article>
+              `;
+            }).join("")}
+          </div>
+        ` : ""}
+
+        ${dayNotes.length ? `
+          <div class="report-day-notes">
+            <h3>Заметки за день</h3>
+            ${dayNotes.map(([key, value]) => `
+              <article class="report-note">
+                <b>${escapeHtml(labels[key] || key)}</b>
+                <p>${escapeHtml(value)}</p>
+              </article>
             `).join("")}
           </div>
         ` : ""}
       </section>
     `;
   }).join("");
-
-  // Все свободные текстовые ответы собираем отдельно.
-  const notes = [];
-
-  entries.forEach(entry => {
-    Object.entries(entry.answers || {}).forEach(([key, value]) => {
-      if (noteKeys.includes(key) && String(value || "").trim()) {
-        notes.push({
-          date: entry.entry_date,
-          title: labels[key] || key,
-          text: value,
-          time: ""
-        });
-      }
-    });
-  });
-
-  eventsInPeriod.forEach(event => {
-    if (String(event.note || "").trim()) {
-      notes.push({
-        date: localDate(new Date(event.occurred_at)),
-        title: names[event.event_type] || "Событие",
-        text: event.note,
-        time: new Date(event.occurred_at).toLocaleTimeString(
-          "ru-RU",
-          { hour: "2-digit", minute: "2-digit" }
-        )
-      });
-    }
-  });
-
-  notes.sort((a, b) =>
-    a.date.localeCompare(b.date) ||
-    a.time.localeCompare(b.time)
-  );
-
-  const notesHtml = notes.length
-    ? notes.map(note => `
-        <article class="report-note">
-          <b>${formatDate(note.date)}</b>
-          <span>${escapeHtml(note.title)}${note.time ? ` · ${note.time}` : ""}</span>
-          <p>${escapeHtml(note.text)}</p>
-        </article>
-      `).join("")
-    : `<p>Текстовых заметок за выбранный период нет.</p>`;
 
   const html = `
     <div class="print-report">
@@ -603,11 +590,6 @@ function renderWeeklyReport(from, to) {
       </header>
 
       ${daysHtml || "<p>За выбранный период записей нет.</p>"}
-
-      <section class="report-notes">
-        <h2>Заметки и комментарии</h2>
-        ${notesHtml}
-      </section>
 
       <p class="report-disclaimer">
         Оценки и описания приведены в исходном виде.
@@ -638,6 +620,7 @@ function renderWeeklyReport(from, to) {
     () => go("history")
   );
 }
+
 
 
 function renderMedications() {
