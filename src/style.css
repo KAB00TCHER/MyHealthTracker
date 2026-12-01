@@ -392,11 +392,10 @@
 
 .report-day h2 {
   font-size: 15pt;
-  margin: 0 0 10px;
+  margin: 30px 0 10px;
   padding-bottom: 5px;
   border-bottom: 1px solid #bbb;
   text-transform: capitalize;
-
 }
 
 .report-answer {
