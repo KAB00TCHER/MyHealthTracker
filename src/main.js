@@ -699,32 +699,37 @@ if (!window.html2canvas || !window.jspdf?.jsPDF) {
         }
       }
 
-      function addCanvasToPDF(canvas, isFirstPage) {
-        if (!isFirstPage) {
-          pdf.addPage();
-        }
 
-        const ratio = Math.min(
-          availableWidth / canvas.width,
-          availableHeight / canvas.height
-        );
+function addCanvasToPDF(canvas, isFirstPage) {
+  if (!isFirstPage) {
+    pdf.addPage();
+  }
 
-        const imageWidth = canvas.width * ratio;
-        const imageHeight = canvas.height * ratio;
+  // Не увеличиваем короткие страницы.
+  // Уменьшаем только те, которые не помещаются на A4.
+  const ratio = Math.min(
+    1,
+    availableWidth / canvas.width,
+    availableHeight / canvas.height
+  );
 
-        const x = (pageWidth - imageWidth) / 2;
+  const imageWidth = canvas.width * ratio;
+  const imageHeight = canvas.height * ratio;
 
-        const image = canvas.toDataURL("image/jpeg", 0.95);
+  const x = (pageWidth - imageWidth) / 2;
 
-        pdf.addImage(
-          image,
-          "JPEG",
-          x,
-          margin,
-          imageWidth,
-          imageHeight
-        );
-      }
+  const image = canvas.toDataURL("image/jpeg", 0.95);
+
+  pdf.addImage(
+    image,
+    "JPEG",
+    x,
+    margin,
+    imageWidth,
+    imageHeight
+  );
+}
+
 
       // Первая страница: обложка и первый день.
       button.textContent = "Формирование первой страницы...";
