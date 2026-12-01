@@ -533,10 +533,10 @@ function renderWeeklyReport(from, to) {
         <div class="report-answers">
           ${shortAnswers.length
             ? shortAnswers.map(([key, value]) => `
-                <div class="report-answer">
-                  <b>${escapeHtml(labels[key] || key)}:</b>
-                  ${escapeHtml(value)}
-                </div>
+<div class="report-answer">
+  <b>${escapeHtml(labels[key] || key)}:</b>
+  ${escapeHtml(value)}${["anxiety", "mood", "irritability", "energy"].includes(key) ? "/10" : ""}
+</div>
               `).join("")
             : `<p class="report-empty">Нет заполненных ответов анкеты.</p>`
           }
@@ -591,11 +591,7 @@ function renderWeeklyReport(from, to) {
 
       ${daysHtml || "<p>За выбранный период записей нет.</p>"}
 
-      <p class="report-disclaimer">
-        Оценки и описания приведены в исходном виде.
-        Внутридневные отметки не усреднялись с ответами анкеты.
-        Отчёт не содержит клинических выводов.
-      </p>
+
     </div>
 
     <div class="report-actions">

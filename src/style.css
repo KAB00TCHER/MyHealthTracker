@@ -412,16 +412,24 @@
 }
 
 .report-event {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  display: block;
   padding: 3px 0;
   font-size: 10pt;
+}
+
+.report-event > div {
+  display: inline;
 }
 
 .report-event span {
   color: #555;
   white-space: nowrap;
+  margin-left: 6px;
+}
+
+.report-event p {
+  display: inline;
+  margin: 0 0 0 6px;
 }
 
 .report-empty {
