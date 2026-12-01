@@ -368,6 +368,29 @@ function answerList(answers) {
 function renderHistory(adminMode = false) {
   const entries = historyData.entries || [];
   const eventRows = historyData.events || [];
+
+  // По умолчанию — предыдущая завершённая календарная неделя.
+  const today = new Date();
+  const thisMonday = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate()
+  );
+
+  thisMonday.setDate(
+    thisMonday.getDate() - ((thisMonday.getDay() + 6) % 7)
+  );
+
+  const defaultTo = new Date(thisMonday);
+  defaultTo.setDate(defaultTo.getDate() - 1);
+
+  const defaultFrom = new Date(defaultTo);
+  defaultFrom.setDate(defaultFrom.getDate() - 6);
+
+  const defaultFromKey = localDate(defaultFrom);
+  const defaultToKey = localDate(defaultTo);
+  const todayKey = localDate();
+
   shell(`
     <div class="pagehead"><h2>${adminMode ? "Записи Леры" : "История"}</h2><p class="muted">Ежедневные анкеты и внутридневные события показаны раздельно.</p></div>
     <div class="history-section"><h3>Ежедневные анкеты</h3>
@@ -376,34 +399,172 @@ function renderHistory(adminMode = false) {
     <div class="history-section"><h3>Отметки в течение дня</h3>
       ${eventRows.length ? eventRows.map(event => `<article class="event"><b>${({anxiety:"Тревога",mood:"Настроение",energy:"Энергия",irritability:"Раздражительность",other:"Другое"})[event.event_type] || "Событие"} · ${event.value ?? "—"}/10</b><p>${escapeHtml(event.note)}</p><small>${new Date(event.occurred_at).toLocaleString("ru-RU")}</small></article>`).join("") : `<div class="notice">Внутридневных отметок пока нет.</div>`}
     </div>
-    <button class="secondary full" id="printReport">Сформировать недельный отчёт · Печать / PDF</button>
-  `);
-  document.querySelector("#printReport").addEventListener("click", printWeeklyReport);
-}
-function printWeeklyReport() {
-  const now = new Date();
-  const from = new Date(now); from.setDate(from.getDate() - 6);
-  const entries = (historyData.entries || []).filter(e => e.entry_date >= localDate(from) && e.entry_date <= localDate(now)).sort((a,b)=>a.entry_date.localeCompare(b.entry_date));
-  const eventsInWeek = (historyData.events || []).filter(e => new Date(e.occurred_at) >= from && new Date(e.occurred_at) <= now);
-  const names = { anxiety:"Тревога", mood:"Настроение", energy:"Энергия", irritability:"Раздражительность", other:"Другое" };
-  const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>Недельный отчёт</title><style>
-    body{font:14px Arial,sans-serif;color:#222;max-width:850px;margin:35px auto;line-height:1.5}
-    h1{font-size:24px}h2{font-size:18px;margin-top:26px;border-bottom:1px solid #ddd;padding-bottom:6px}
-    .day,.event{border:1px solid #ddd;border-radius:8px;padding:12px;margin:10px 0;break-inside:avoid}
-    .muted{color:#666;font-size:12px}p{margin:5px 0}@media print{button{display:none}body{margin:12mm}}
-  </style></head><body><h1>Недельный отчёт о самочувствии</h1>
-  <p class="muted">Период: ${localDate(from)} — ${localDate(now)}. Отчёт составлен из записей дневника и не содержит клинических выводов.</p>
-  <h2>Ежедневные анкеты (${entries.length})</h2>
-  ${entries.length ? entries.map(e=>`<article class="day"><b>${new Date(e.entry_date+"T12:00:00").toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"})}</b>${Object.entries(e.answers||{}).filter(([,v])=>v!==""&&v!==null&&v!==undefined).map(([k,v])=>`<p><b>${escapeHtml(labels[k]||k)}:</b> ${escapeHtml(v)}</p>`).join("")}</article>`).join("") : "<p>За выбранный период ежедневных анкет нет.</p>"}
-  <h2>Внутридневные события (${eventsInWeek.length})</h2>
-  ${eventsInWeek.length ? eventsInWeek.map(e=>`<article class="event"><b>${names[e.event_type]||"Событие"} · ${e.value??"—"}/10</b><p>${escapeHtml(e.note)}</p><p class="muted">${new Date(e.occurred_at).toLocaleString("ru-RU")}</p></article>`).join("") : "<p>За выбранный период событий нет.</p>"}
-  <p class="muted">Оценки и описания приведены в исходном виде. Отметки в течение дня не усреднялись с вечерними ответами.</p>
-  <button onclick="window.print()">Печать / Сохранить в PDF</button></body></html>`;
-  const w = window.open("", "_blank");
-  if (!w) { alert("Разреши всплывающее окно для формирования отчёта."); return; }
-  w.document.open(); w.document.write(html); w.document.close();
-}
+        <article class="panel">
+      <h3>Сформировать отчёт</h3>
+      <p class="muted">
+        Выбери любой период. В отчёт попадут ежедневные анкеты
+        и внутридневные события за указанные даты.
+      </p>
 
+      <div class="report-range">
+        <label class="field">
+          <span>Начало периода</span>
+          <input
+            type="date"
+            id="reportFrom"
+            value="${defaultFromKey}"
+            max="${todayKey}"
+          >
+        </label>
+
+        <label class="field">
+          <span>Конец периода</span>
+          <input
+            type="date"
+            id="reportTo"
+            value="${defaultToKey}"
+            max="${todayKey}"
+          >
+        </label>
+      </div>
+
+      <button class="primary full" id="generateReport">
+        Сформировать отчёт
+      </button>
+    </article>
+  `);
+    document.querySelector("#generateReport").addEventListener("click", () => {
+    const from = document.querySelector("#reportFrom").value;
+    const to = document.querySelector("#reportTo").value;
+
+    if (!from || !to) {
+      alert("Выбери обе даты.");
+      return;
+    }
+
+    if (from > to) {
+      alert("Начало периода не может быть позже его окончания.");
+      return;
+    }
+
+    if (to > localDate()) {
+      alert("Нельзя выбрать будущую дату.");
+      return;
+    }
+
+    renderWeeklyReport(from, to);
+  });
+}
+function renderWeeklyReport(from, to) {
+  const entries = (historyData.entries || [])
+    .filter(e => e.entry_date >= from && e.entry_date <= to)
+    .sort((a, b) => a.entry_date.localeCompare(b.entry_date));
+
+  const eventsInPeriod = (historyData.events || [])
+    .filter(e => {
+      const date = localDate(new Date(e.occurred_at));
+      return date >= from && date <= to;
+    })
+    .sort((a, b) =>
+      new Date(a.occurred_at) - new Date(b.occurred_at)
+    );
+
+  const names = {
+    anxiety: "Тревога",
+    mood: "Настроение",
+    energy: "Энергия",
+    irritability: "Раздражительность",
+    other: "Другое"
+  };
+
+  const formatDate = date => new Date(
+    `${date}T12:00:00`
+  ).toLocaleDateString("ru-RU", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  });
+
+  const html = `
+    <div class="print-report">
+      <h1>Отчёт о самочувствии</h1>
+
+      <p class="muted">
+        Период: ${formatDate(from)} — ${formatDate(to)}.
+      </p>
+
+      <h2>Ежедневные анкеты (${entries.length})</h2>
+
+      ${entries.length
+        ? entries.map(e => `
+            <article class="day">
+              <b>${formatDate(e.entry_date)}</b>
+              ${Object.entries(e.answers || {})
+                .filter(([, value]) =>
+                  value !== "" &&
+                  value !== null &&
+                  value !== undefined
+                )
+                .map(([key, value]) => `
+                  <p>
+                    <b>${escapeHtml(labels[key] || key)}:</b>
+                    ${escapeHtml(value)}
+                  </p>
+                `).join("")}
+            </article>
+          `).join("")
+        : "<p>За выбранный период ежедневных анкет нет.</p>"
+      }
+
+      <h2>Внутридневные события (${eventsInPeriod.length})</h2>
+
+      ${eventsInPeriod.length
+        ? eventsInPeriod.map(e => `
+            <article class="event">
+              <b>
+                ${names[e.event_type] || "Событие"}
+                · ${e.value ?? "—"}/10
+              </b>
+              <p>${escapeHtml(e.note)}</p>
+              <p class="muted">
+                ${new Date(e.occurred_at).toLocaleString("ru-RU")}
+              </p>
+            </article>
+          `).join("")
+        : "<p>За выбранный период событий нет.</p>"
+      }
+
+      <p class="muted">
+        Оценки и описания приведены в исходном виде.
+        Внутридневные отметки не усреднялись с вечерними ответами.
+        Отчёт не содержит клинических выводов.
+      </p>
+    </div>
+
+    <div class="report-actions">
+      <button class="primary full" id="printReportNow">
+        Печать / Сохранить в PDF
+      </button>
+
+      <button class="secondary full" id="backToHistory">
+        Вернуться к истории
+      </button>
+    </div>
+  `;
+
+  shell(html);
+
+  document.querySelector("#printReportNow").addEventListener(
+    "click",
+    () => window.print()
+  );
+
+  document.querySelector("#backToHistory").addEventListener(
+    "click",
+    () => go("history")
+  );
+}
 
 function renderMedications() {
   const medications = medicationsData.medications || [];

@@ -250,3 +250,109 @@
     align-items: flex-start;
   }
 }
+
+
+
+/* Выбор периода отчёта */
+.report-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.report-range .field {
+  min-width: 0;
+}
+
+.report-range input {
+  width: 100%;
+}
+
+/* Предпросмотр отчёта */
+.print-report {
+  background: white;
+  border: 1px solid #eee9e5;
+  border-radius: 16px;
+  padding: 22px;
+  margin: 12px 0;
+  color: #302d2b;
+  line-height: 1.5;
+}
+
+.print-report h1 {
+  font-size: 24px;
+  margin: 0 0 8px;
+}
+
+.print-report h2 {
+  font-size: 17px;
+  margin-top: 26px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #eee9e5;
+}
+
+.print-report .day,
+.print-report .event {
+  border: 1px solid #eee9e5;
+  border-radius: 10px;
+  padding: 12px;
+  margin: 10px 0;
+  break-inside: avoid;
+}
+
+.print-report p {
+  margin: 5px 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+
+.report-actions {
+  margin-bottom: 20px;
+}
+
+/* Печать без всплывающего окна */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body {
+    background: white !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .print-report,
+  .print-report * {
+    visibility: visible !important;
+  }
+
+  .print-report {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .print-report .day,
+  .print-report .event {
+    break-inside: avoid;
+  }
+
+  .report-actions {
+    display: none !important;
+  }
+}
+
+@media (max-width: 430px) {
+  .report-range {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
