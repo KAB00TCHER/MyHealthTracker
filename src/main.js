@@ -594,22 +594,123 @@ function renderWeeklyReport(from, to) {
 
     </div>
 
-    <div class="report-actions">
-      <button class="primary full" id="printReportNow">
-        Печать / Сохранить в PDF
-      </button>
-      <button class="secondary full" id="backToHistory">
-        Вернуться к истории
-      </button>
-    </div>
+<div class="report-actions">
+  <button class="primary full" id="downloadReportPDF">
+    Скачать / Поделиться PDF
+  </button>
+
+  <button class="secondary full" id="printReportNow">
+    Печать
+  </button>
+
+  <button class="secondary full" id="backToHistory">
+    Вернуться к истории
+  </button>
+</div>
   `;
 
   shell(html);
 
-  document.querySelector("#printReportNow").addEventListener(
-    "click",
-    () => window.print()
-  );
+// Генерация PDF с возможностью отправки через системное меню.
+document.querySelector("#downloadReportPDF").addEventListener(
+  "click",
+  async () => {
+    const button = document.querySelector("#downloadReportPDF");
+    const report = document.querySelector(".print-report");
+
+    if (!window.html2pdf) {
+      alert("Не удалось загрузить генератор PDF. Проверь подключение к интернету.");
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Подготовка PDF...";
+
+    try {
+      const fileName = `otchet-samochuvstvie-${from}-${to}.pdf`;
+
+      const options = {
+        margin: [10, 10, 10, 10],
+        filename: fileName,
+        image: {
+          type: "jpeg",
+          quality: 0.95
+        },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          scrollY: 0
+        },
+        jsPDF: {
+          unit: "mm",
+          format: "a4",
+          orientation: "portrait",
+          compress: true
+        },
+        pagebreak: {
+          mode: ["css", "legacy"]
+        }
+      };
+
+      const blob = await window.html2pdf()
+        .set(options)
+        .from(report)
+        .outputPdf("blob");
+
+      const file = new File(
+        [blob],
+        fileName,
+        { type: "application/pdf" }
+      );
+
+      // Если телефон поддерживает передачу файлов —
+      // открываем системное меню «Поделиться».
+      if (
+        navigator.share &&
+        navigator.canShare &&
+        navigator.canShare({ files: [file] })
+      ) {
+        try {
+          await navigator.share({
+            files: [file],
+            title: "Отчёт о самочувствии"
+          });
+
+          return;
+        } catch (shareError) {
+          if (shareError.name === "AbortError") {
+            return;
+          }
+        }
+      }
+
+      // Запасной вариант: скачивание PDF.
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+
+    } catch (error) {
+      console.error("Ошибка создания PDF:", error);
+      alert("Не удалось создать PDF. Попробуй ещё раз.");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Скачать / Поделиться PDF";
+    }
+  }
+);
+
+document.querySelector("#printReportNow").addEventListener(
+  "click",
+  () => window.print()
+);
 
   document.querySelector("#backToHistory").addEventListener(
     "click",
