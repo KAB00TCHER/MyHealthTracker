@@ -655,11 +655,11 @@ document.querySelector("#downloadReportPDF").addEventListener(
           orientation: "portrait",
           compress: true
         },
-        pagebreak: {
-          mode: ["css", "legacy"],
-          before: [".report-day + .report-day"],
-          avoid: [".report-day h2"]
-        }
+pagebreak: {
+  mode: ["css", "legacy"],
+  before: [".report-day + .report-day"],
+  avoid: [".report-day"]
+}
       };
 
       const blob = await window.html2pdf()

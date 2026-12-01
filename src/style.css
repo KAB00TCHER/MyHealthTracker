@@ -387,6 +387,8 @@
   padding: 0 0 12px;
   margin-bottom: 12px;
   border-bottom: 1px solid #ddd;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
 .report-day h2 {
@@ -395,8 +397,7 @@
   padding-bottom: 5px;
   border-bottom: 1px solid #bbb;
   text-transform: capitalize;
-  break-inside: avoid;
-  page-break-inside: avoid;
+
 }
 
 .report-answer {
