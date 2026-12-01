@@ -613,45 +613,22 @@ function renderWeeklyReport(from, to) {
 
 
 
+
 document.querySelector("#downloadReportPDF").addEventListener(
   "click",
   async () => {
     const button = document.querySelector("#downloadReportPDF");
     const report = document.querySelector(".print-report");
 
-if (!window.html2canvas || !window.jspdf?.jsPDF) {
-  alert(
-    "Ошибка загрузки PDF-библиотек:\n" +
-    "html2canvas: " + typeof window.html2canvas + "\n" +
-    "jspdf: " + typeof window.jspdf + "\n" +
-    "jsPDF: " + typeof window.jspdf?.jsPDF
-  );
-  return;
-}
+    if (!window.html2pdf) {
+      alert("Не удалось загрузить генератор PDF.");
+      return;
+    }
 
     button.disabled = true;
-    button.textContent = "Подготовка страниц...";
+    button.textContent = "Подготовка PDF...";
 
     try {
-      const { jsPDF } = window.jspdf;
-
-      const pdf = new jsPDF({
-        orientation: "portrait",
-        unit: "mm",
-        format: "a4",
-        compress: true
-      });
-
-      const pageWidth = pdf.internal.pageSize.getWidth();
-      const pageHeight = pdf.internal.pageSize.getHeight();
-
-      const margin = 10;
-      const availableWidth = pageWidth - margin * 2;
-      const availableHeight = pageHeight - margin * 2;
-
-      const cover = report.querySelector(".report-cover");
-      const days = [...report.querySelectorAll(".report-day")];
-
       const formatFileDate = date =>
         new Date(`${date}T12:00:00`).toLocaleDateString("ru-RU", {
           day: "numeric",
@@ -662,97 +639,46 @@ if (!window.html2canvas || !window.jspdf?.jsPDF) {
       const fileName =
         `Отчёт о самочувствии — ${formatFileDate(from)} — ${formatFileDate(to)}.pdf`;
 
-      async function renderPage(elements) {
-        const container = document.createElement("div");
+      const options = {
+        margin: [10, 10, 10, 10],
 
-        container.className = "print-report";
-        container.style.cssText = `
-          position: fixed;
-          left: -10000px;
-          top: 0;
-          width: ${report.clientWidth}px;
-          box-sizing: border-box;
-          background: #ffffff;
-          color: #222222;
-          padding: 0;
-          margin: 0;
-        `;
+        image: {
+          type: "jpeg",
+          quality: 0.98
+        },
 
-        elements.forEach(element => {
-          container.appendChild(element.cloneNode(true));
-        });
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          scrollY: 0,
+          windowWidth: report.scrollWidth
+        },
 
-        document.body.appendChild(container);
+        jsPDF: {
+          unit: "mm",
+          format: "a4",
+          orientation: "portrait",
+          compress: true
+        },
 
-        try {
-          const canvas = await window.html2canvas(container, {
-            scale: 2,
-            useCORS: true,
-            backgroundColor: "#ffffff",
-            scrollX: 0,
-            scrollY: 0
-          });
-
-          return canvas;
-        } finally {
-          container.remove();
+        pagebreak: {
+          mode: ["css", "legacy"],
+          before: [".report-day + .report-day"],
+          avoid: [
+            ".report-day h2",
+            ".report-events h3",
+            ".report-day-notes h3"
+          ]
         }
-      }
+      };
 
-
-function addCanvasToPDF(canvas, isFirstPage) {
-  if (!isFirstPage) {
-    pdf.addPage();
-  }
-
-  // Не увеличиваем короткие страницы.
-  // Уменьшаем только те, которые не помещаются на A4.
-  const ratio = Math.min(
-    1,
-    availableWidth / canvas.width,
-    availableHeight / canvas.height
-  );
-
-  const imageWidth = canvas.width * ratio;
-  const imageHeight = canvas.height * ratio;
-
-  const x = (pageWidth - imageWidth) / 2;
-
-  const image = canvas.toDataURL("image/jpeg", 0.95);
-
-  pdf.addImage(
-    image,
-    "JPEG",
-    x,
-    margin,
-    imageWidth,
-    imageHeight
-  );
-}
-
-
-      // Первая страница: обложка и первый день.
-      button.textContent = "Формирование первой страницы...";
-
-      const firstPageElements = [
-        ...(cover ? [cover] : []),
-        ...(days.length ? [days[0]] : [])
-      ];
-
-      const firstCanvas = await renderPage(firstPageElements);
-      addCanvasToPDF(firstCanvas, true);
-
-      // Каждый следующий день — отдельная страница.
-      for (let i = 1; i < days.length; i++) {
-        button.textContent = `Формирование дня ${i + 1} из ${days.length}...`;
-
-        const canvas = await renderPage([days[i]]);
-        addCanvasToPDF(canvas, false);
-      }
+      const blob = await window.html2pdf()
+        .set(options)
+        .from(report)
+        .outputPdf("blob");
 
       button.textContent = "Отправка в Telegram...";
-
-      const blob = pdf.output("blob");
 
       const base64 = await new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -791,6 +717,7 @@ function addCanvasToPDF(canvas, isFirstPage) {
     }
   }
 );
+
 
 
 
