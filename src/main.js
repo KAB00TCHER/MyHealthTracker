@@ -657,8 +657,7 @@ document.querySelector("#downloadReportPDF").addEventListener(
         },
 pagebreak: {
   mode: ["css", "legacy"],
-  before: [".report-day + .report-day"],
-  avoid: [".report-day"]
+  before: [".report-day + .report-day"]
 }
       };
 
