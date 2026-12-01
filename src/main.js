@@ -596,9 +596,7 @@ function renderWeeklyReport(from, to) {
 
 <div class="report-actions">
 <button class="primary full" id="downloadReportPDF">
-  ${["android", "ios"].includes(tg?.platform)
-    ? "Отправить PDF в чат с ботом"
-    : "Скачать PDF"}
+  Отправить PDF в чат с ботом
 </button>
 
   <button class="secondary full" id="printReportNow">
@@ -613,9 +611,6 @@ function renderWeeklyReport(from, to) {
 
   shell(html);
 
-// Генерация PDF с возможностью отправки через системное меню.
-
-const isTelegramMobile = ["android", "ios"].includes(tg?.platform);
 
 document.querySelector("#downloadReportPDF").addEventListener(
   "click",
@@ -632,11 +627,18 @@ document.querySelector("#downloadReportPDF").addEventListener(
     button.textContent = "Подготовка PDF...";
 
     try {
-      const fileName = `otchet-samochuvstvie-${from}-${to}.pdf`;
+      const formatFileDate = date =>
+        new Date(`${date}T12:00:00`).toLocaleDateString("ru-RU", {
+          day: "numeric",
+          month: "long",
+          year: "numeric"
+        });
+
+      const fileName =
+        `Отчёт о самочувствии — ${formatFileDate(from)} — ${formatFileDate(to)}.pdf`;
 
       const options = {
         margin: [10, 10, 10, 10],
-        filename: fileName,
         image: {
           type: "jpeg",
           quality: 0.95
@@ -653,10 +655,11 @@ document.querySelector("#downloadReportPDF").addEventListener(
           orientation: "portrait",
           compress: true
         },
-pagebreak: {
-  mode: ["css", "legacy"],
-  before: [".report-day + .report-day"]
-}
+        pagebreak: {
+          mode: ["css", "legacy"],
+          before: [".report-day + .report-day"],
+          avoid: [".report-day h2"]
+        }
       };
 
       const blob = await window.html2pdf()
@@ -664,48 +667,33 @@ pagebreak: {
         .from(report)
         .outputPdf("blob");
 
-      if (isTelegramMobile) {
-        button.textContent = "Отправка в Telegram...";
+      button.textContent = "Отправка в Telegram...";
 
-        const base64 = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
+      const base64 = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
 
-          reader.onload = () => {
-            resolve(reader.result.split(",")[1]);
-          };
+        reader.onload = () => {
+          resolve(reader.result.split(",")[1]);
+        };
 
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
 
-        await api("/api/report-pdf", {
-          method: "POST",
-          body: JSON.stringify({
-            fileName,
-            pdfBase64: base64
-          })
-        });
+      await api("/api/report-pdf", {
+        method: "POST",
+        body: JSON.stringify({
+          fileName,
+          pdfBase64: base64
+        })
+      });
 
-        if (tg?.showAlert) {
-          tg.showAlert(
-            "PDF отправлен в чат с ботом. Открой чат, чтобы сохранить или переслать его."
-          );
-        } else {
-          alert("PDF отправлен в чат с ботом.");
-        }
-
+      if (tg?.showAlert) {
+        tg.showAlert(
+          "PDF отправлен в чат с ботом. Его можно сохранить или переслать."
+        );
       } else {
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-
-        link.href = url;
-        link.download = fileName;
-
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-
-        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        alert("PDF отправлен в чат с ботом.");
       }
 
     } catch (error) {
@@ -714,9 +702,7 @@ pagebreak: {
 
     } finally {
       button.disabled = false;
-      button.textContent = isTelegramMobile
-        ? "Отправить PDF в чат с ботом"
-        : "Скачать PDF";
+      button.textContent = "Отправить PDF в чат с ботом";
     }
   }
 );

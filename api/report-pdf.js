@@ -34,9 +34,9 @@ export default async function handler(req, res) {
       });
     }
 
-    const safeName = String(fileName || "otchet.pdf")
-      .replace(/[^a-zA-Z0-9._-]/g, "_")
-      .slice(0, 100);
+const safeName = String(fileName || "Отчёт.pdf")
+  .replace(/[<>:"/\\|?*\u0000-\u001F]/g, "_")
+  .slice(0, 180);
 
     const form = new FormData();
 

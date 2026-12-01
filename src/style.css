@@ -395,6 +395,8 @@
   padding-bottom: 5px;
   border-bottom: 1px solid #bbb;
   text-transform: capitalize;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
 .report-answer {
