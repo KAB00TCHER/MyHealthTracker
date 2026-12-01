@@ -661,16 +661,10 @@ document.querySelector("#downloadReportPDF").addEventListener(
           orientation: "portrait",
           compress: true
         },
-
-        pagebreak: {
-          mode: ["css", "legacy"],
-          before: [".report-day + .report-day"],
-          avoid: [
-            ".report-day h2",
-            ".report-events h3",
-            ".report-day-notes h3"
-          ]
-        }
+pagebreak: {
+  mode: [],
+  before: [".report-day + .report-day"]
+}
       };
 
       const blob = await window.html2pdf()

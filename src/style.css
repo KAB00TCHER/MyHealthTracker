@@ -541,20 +541,3 @@
 }
 
 
-
-/* Разрывы страниц в PDF */
-.report-day + .report-day {
-  break-before: page;
-  page-break-before: always;
-}
-
-.report-day h2 {
-  break-after: avoid;
-  page-break-after: avoid;
-}
-
-.report-events h3,
-.report-day-notes h3 {
-  break-after: avoid;
-  page-break-after: avoid;
-}
