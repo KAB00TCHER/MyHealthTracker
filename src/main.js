@@ -612,21 +612,41 @@ function renderWeeklyReport(from, to) {
   shell(html);
 
 
+
 document.querySelector("#downloadReportPDF").addEventListener(
   "click",
   async () => {
     const button = document.querySelector("#downloadReportPDF");
     const report = document.querySelector(".print-report");
 
-    if (!window.html2pdf) {
-      alert("Не удалось загрузить генератор PDF.");
+    if (!window.html2canvas || !window.jspdf?.jsPDF) {
+      alert("Не удалось загрузить библиотеки для создания PDF.");
       return;
     }
 
     button.disabled = true;
-    button.textContent = "Подготовка PDF...";
+    button.textContent = "Подготовка страниц...";
 
     try {
+      const { jsPDF } = window.jspdf;
+
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+        compress: true
+      });
+
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+
+      const margin = 10;
+      const availableWidth = pageWidth - margin * 2;
+      const availableHeight = pageHeight - margin * 2;
+
+      const cover = report.querySelector(".report-cover");
+      const days = [...report.querySelectorAll(".report-day")];
+
       const formatFileDate = date =>
         new Date(`${date}T12:00:00`).toLocaleDateString("ru-RU", {
           day: "numeric",
@@ -637,36 +657,92 @@ document.querySelector("#downloadReportPDF").addEventListener(
       const fileName =
         `Отчёт о самочувствии — ${formatFileDate(from)} — ${formatFileDate(to)}.pdf`;
 
-      const options = {
-        margin: [10, 10, 10, 10],
-        image: {
-          type: "jpeg",
-          quality: 0.95
-        },
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: "#ffffff",
-          scrollY: 0
-        },
-        jsPDF: {
-          unit: "mm",
-          format: "a4",
-          orientation: "portrait",
-          compress: true
-        },
-pagebreak: {
-  mode: ["css", "legacy"],
-  before: [".report-day + .report-day"]
-}
-      };
+      async function renderPage(elements) {
+        const container = document.createElement("div");
 
-      const blob = await window.html2pdf()
-        .set(options)
-        .from(report)
-        .outputPdf("blob");
+        container.className = "print-report";
+        container.style.cssText = `
+          position: fixed;
+          left: -10000px;
+          top: 0;
+          width: ${report.clientWidth}px;
+          box-sizing: border-box;
+          background: #ffffff;
+          color: #222222;
+          padding: 0;
+          margin: 0;
+        `;
+
+        elements.forEach(element => {
+          container.appendChild(element.cloneNode(true));
+        });
+
+        document.body.appendChild(container);
+
+        try {
+          const canvas = await window.html2canvas(container, {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: "#ffffff",
+            scrollX: 0,
+            scrollY: 0
+          });
+
+          return canvas;
+        } finally {
+          container.remove();
+        }
+      }
+
+      function addCanvasToPDF(canvas, isFirstPage) {
+        if (!isFirstPage) {
+          pdf.addPage();
+        }
+
+        const ratio = Math.min(
+          availableWidth / canvas.width,
+          availableHeight / canvas.height
+        );
+
+        const imageWidth = canvas.width * ratio;
+        const imageHeight = canvas.height * ratio;
+
+        const x = (pageWidth - imageWidth) / 2;
+
+        const image = canvas.toDataURL("image/jpeg", 0.95);
+
+        pdf.addImage(
+          image,
+          "JPEG",
+          x,
+          margin,
+          imageWidth,
+          imageHeight
+        );
+      }
+
+      // Первая страница: обложка и первый день.
+      button.textContent = "Формирование первой страницы...";
+
+      const firstPageElements = [
+        ...(cover ? [cover] : []),
+        ...(days.length ? [days[0]] : [])
+      ];
+
+      const firstCanvas = await renderPage(firstPageElements);
+      addCanvasToPDF(firstCanvas, true);
+
+      // Каждый следующий день — отдельная страница.
+      for (let i = 1; i < days.length; i++) {
+        button.textContent = `Формирование дня ${i + 1} из ${days.length}...`;
+
+        const canvas = await renderPage([days[i]]);
+        addCanvasToPDF(canvas, false);
+      }
 
       button.textContent = "Отправка в Telegram...";
+
+      const blob = pdf.output("blob");
 
       const base64 = await new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -705,6 +781,7 @@ pagebreak: {
     }
   }
 );
+
 
 
 document.querySelector("#printReportNow").addEventListener(
