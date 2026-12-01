@@ -619,10 +619,15 @@ document.querySelector("#downloadReportPDF").addEventListener(
     const button = document.querySelector("#downloadReportPDF");
     const report = document.querySelector(".print-report");
 
-    if (!window.html2canvas || !window.jspdf?.jsPDF) {
-      alert("Не удалось загрузить библиотеки для создания PDF.");
-      return;
-    }
+if (!window.html2canvas || !window.jspdf?.jsPDF) {
+  alert(
+    "Ошибка загрузки PDF-библиотек:\n" +
+    "html2canvas: " + typeof window.html2canvas + "\n" +
+    "jspdf: " + typeof window.jspdf + "\n" +
+    "jsPDF: " + typeof window.jspdf?.jsPDF
+  );
+  return;
+}
 
     button.disabled = true;
     button.textContent = "Подготовка страниц...";
