@@ -779,7 +779,7 @@ function renderMedications() {
 
   const statusNames = {
     taken: "Принято",
-    skipped: "Пропущено",
+    skipped: "Не принято",
     waiting: "Ожидает",
     unconfirmed: "Нет отметки"
   };
@@ -972,7 +972,7 @@ function renderMedications() {
       </div>
       <div class="med-stat">
         <strong>${monthStats.skipped}</strong>
-        <span>Пропущено</span>
+        <span>Не принято</span>
       </div>
     </div>
   `;
@@ -983,7 +983,7 @@ function renderMedications() {
       <span>
         Принято: ${weekStats.taken} ·
         Нет отметки: ${weekStats.unconfirmed} ·
-        Пропущено: ${weekStats.skipped}
+        Не принято: ${weekStats.skipped}
       </span>
     </div>
   `;
@@ -1027,7 +1027,7 @@ function renderMedications() {
       <div class="med-legend">
         <span><i class="med-dot taken"></i> Принято</span>
         <span><i class="med-dot unconfirmed"></i> Нет отметки</span>
-        <span><i class="med-dot skipped"></i> Пропущено</span>
+        <span><i class="med-dot skipped"></i> Не принято</span>
       </div>
 
       ${weekStatsHtml}

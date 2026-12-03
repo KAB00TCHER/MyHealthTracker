@@ -145,8 +145,8 @@ export default async function handler(req, res) {
                 callback_data: `taken:${log.id}`
               },
               {
-                text: "Отложить на 10 минут",
-                callback_data: `snooze:${log.id}`
+                text: "Не принято",
+                callback_data: `skipped:${log.id}`
               }
             ]]
           }

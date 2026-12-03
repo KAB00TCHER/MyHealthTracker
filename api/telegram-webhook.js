@@ -74,7 +74,7 @@ export default async function handler(req, res) {
 
       if (
         userId !== leraId ||
-        !["taken", "snooze"].includes(action) ||
+        !["taken", "skipped", "snooze"].includes(action) ||
         !/^[0-9a-f-]{36}$/i.test(logId || "")
       ) {
         await telegram("answerCallbackQuery", {
@@ -127,6 +127,31 @@ export default async function handler(req, res) {
           text: "Приём лекарства отмечен."
         });
       }
+
+      if (action === "skipped") {
+  const { error } = await supabase
+    .from("medication_logs")
+    .update({
+      status: "skipped",
+      acted_at: new Date().toISOString(),
+      snoozed_until: null
+    })
+    .eq("id", logId)
+    .eq("status", "pending");
+
+  if (error) throw error;
+
+  await telegram("answerCallbackQuery", {
+    callback_query_id: callback.id,
+    text: "Отметка сохранена."
+  });
+
+  await telegram("editMessageText", {
+    chat_id: chatId,
+    message_id: callback.message.message_id,
+    text: "Приём лекарства отмечен как непринятый."
+  });
+}
 
       if (action === "snooze") {
         const snoozedUntil = new Date(
