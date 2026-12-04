@@ -19,7 +19,11 @@ function suggestedDailyDate() {
   return localDate(date);
 }
 
-let historyData = { entries: [], events: [] };
+let historyData = {
+  entries: [],
+  events: [],
+  medicationLogs: []
+};
 let events = [];
 let medicationsData = { medications: [], logs: [] };
 
@@ -471,6 +475,53 @@ function renderWeeklyReport(from, to) {
       new Date(a.occurred_at) - new Date(b.occurred_at)
     );
 
+  const medicationLogs = (historyData.medicationLogs || [])
+    .filter(log => {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: log.timezone || "Europe/Moscow",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      }).formatToParts(new Date(log.scheduled_for));
+
+      const get = type =>
+        parts.find(part => part.type === type)?.value;
+
+      const date =
+        `${get("year")}-${get("month")}-${get("day")}`;
+
+      return date >= from && date <= to;
+    })
+    .sort((a, b) =>
+      new Date(a.scheduled_for) - new Date(b.scheduled_for)
+    );
+
+  function medicationDateKey(log) {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: log.timezone || "Europe/Moscow",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(new Date(log.scheduled_for));
+
+    const get = type =>
+      parts.find(part => part.type === type)?.value;
+
+    return `${get("year")}-${get("month")}-${get("day")}`;
+  }
+
+  function medicationStatus(log) {
+    if (log.status === "taken") return "Принято";
+    if (log.status === "skipped") return "Не принято";
+
+    if (new Date(log.scheduled_for).getTime() <= Date.now()) {
+      return "Нет отметки";
+    }
+
+    return "Ожидает";
+  }
+
+
   const names = {
     anxiety: "Тревога",
     mood: "Настроение",
@@ -501,7 +552,8 @@ function renderWeeklyReport(from, to) {
     ...entries.map(entry => entry.entry_date),
     ...eventsInPeriod.map(event =>
       localDate(new Date(event.occurred_at))
-    )
+    ),
+    ...medicationLogs.map(medicationDateKey)
   ])].sort();
 
   const daysHtml = dayKeys.map(date => {
@@ -510,6 +562,10 @@ function renderWeeklyReport(from, to) {
 
     const dayEvents = eventsInPeriod.filter(event =>
       localDate(new Date(event.occurred_at)) === date
+    );
+
+        const dayMedicationLogs = medicationLogs.filter(
+      log => medicationDateKey(log) === date
     );
 
     const shortAnswers = Object.entries(answers).filter(
@@ -529,6 +585,40 @@ function renderWeeklyReport(from, to) {
     return `
       <section class="report-day">
         <h2>${formatDate(date)}</h2>
+
+                <div class="report-medications">
+          <h3>Принимаемая терапия</h3>
+
+          ${dayMedicationLogs.length
+            ? dayMedicationLogs.map(log => {
+                const time = new Date(
+                  log.scheduled_for
+                ).toLocaleTimeString("ru-RU", {
+                  timeZone: log.timezone || "Europe/Moscow",
+                  hour: "2-digit",
+                  minute: "2-digit"
+                });
+
+                const dosage = log.dosage
+                  ? escapeHtml(log.dosage)
+                  : "Дозировка не зафиксирована";
+
+                return `
+                  <article class="report-medication">
+                    <div>
+                      <b>${escapeHtml(log.medication_name)}</b>
+                      <span>${dosage}</span>
+                    </div>
+                    <div>
+                      <span>${time}</span>
+                      <span>${medicationStatus(log)}</span>
+                    </div>
+                  </article>
+                `;
+              }).join("")
+            : `<p class="report-empty">Запланированных приёмов нет.</p>`
+          }
+        </div>
 
         <div class="report-answers">
           ${shortAnswers.length
@@ -1063,6 +1153,10 @@ function renderMedications() {
             <p class="muted">
               ${escapeHtml(m.instructions || "Без дополнительных инструкций")}
             </p>
+            <p class="medication-dosage">
+              <b>Дозировка:</b>
+              ${escapeHtml(m.dosage || "Не указана")}
+            </p>
           </div>
           <span class="role">${m.active ? "Активно" : "Отключено"}</span>
         </div>
@@ -1071,6 +1165,12 @@ function renderMedications() {
         <p class="muted">Часовой пояс: ${escapeHtml(m.timezone)}</p>
 
         <div class="medication-actions">
+
+                  <button class="secondary"
+            data-med-dosage="${m.id}">
+            Изменить дозировку
+          </button>
+
           <button class="secondary"
             data-med-toggle="${m.id}"
             data-active="${m.active}">
@@ -1101,6 +1201,15 @@ function renderMedications() {
           <span>Инструкция (необязательно)</span>
           <textarea id="medInstructions" maxlength="300"
             rows="2" placeholder="Например, после еды"></textarea>
+        </label>
+
+                <label class="field">
+          <span>Дозировка</span>
+          <input
+            id="medDosage"
+            maxlength="120"
+            placeholder="Например, 25 мг"
+          >
         </label>
 
         <label class="field">
@@ -1264,6 +1373,7 @@ function renderMedications() {
     const payload = {
       name: document.querySelector("#medName").value.trim(),
       instructions: document.querySelector("#medInstructions").value.trim(),
+      dosage: document.querySelector("#medDosage").value.trim(),
       times,
       timezone: document.querySelector("#medTimezone").value
     };
@@ -1282,6 +1392,43 @@ function renderMedications() {
       message.textContent = `Ошибка: ${error.message}`;
       button.disabled = false;
     }
+  });
+
+
+
+    // Изменение дозировки без пересоздания препарата.
+  app.querySelectorAll("[data-med-dosage]").forEach(button => {
+    button.addEventListener("click", async () => {
+      const medication = medications.find(
+        item => item.id === button.dataset.medDosage
+      );
+
+      if (!medication) return;
+
+      const dosage = prompt(
+        `Новая дозировка для препарата «${medication.name}»:`,
+        medication.dosage || ""
+      );
+
+      if (dosage === null) return;
+
+      button.disabled = true;
+
+      try {
+        await api("/api/medications", {
+          method: "PATCH",
+          body: JSON.stringify({
+            id: medication.id,
+            dosage: dosage.trim()
+          })
+        });
+
+        await go("medications");
+      } catch (error) {
+        alert(`Не удалось изменить дозировку: ${error.message}`);
+        button.disabled = false;
+      }
+    });
   });
 
   // Включение и отключение расписания.

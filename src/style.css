@@ -540,3 +540,57 @@
 }
 
 
+.medication-dosage {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #665c56;
+}
+
+.report-medications {
+  margin: 12px 0 16px;
+  padding: 9px 11px;
+  background: #f7f5f3;
+  border-radius: 8px;
+}
+
+.report-medications h3 {
+  font-size: 11pt;
+  margin: 0 0 7px;
+}
+
+.report-medication {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 5px 0;
+  border-bottom: 1px solid #e4dfdb;
+  font-size: 10pt;
+}
+
+.report-medication:last-child {
+  border-bottom: 0;
+}
+
+.report-medication > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.report-medication > div:last-child {
+  text-align: right;
+  white-space: nowrap;
+  color: #555;
+}
+
+.report-medication span {
+  font-size: 9pt;
+  color: #666;
+}
+
+@media print {
+  .report-medications {
+    break-inside: avoid;
+  }
+}

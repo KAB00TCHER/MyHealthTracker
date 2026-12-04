@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { db, decryptJson } from "./_lib/auth.js";
+import { db, decryptJson, encryptJson } from "./_lib/auth.js";
 import { telegram } from "./_lib/telegram.js";
 
 function authorized(req) {
@@ -71,21 +71,23 @@ export default async function handler(req, res) {
         continue;
       }
 
-      // Создаём одну запись на конкретную минуту.
-      // Ограничение UNIQUE защищает от повторного создания.
-      const { error: insertError } = await supabase
-        .from("medication_logs")
-        .upsert({
-          medication_id: medication.id,
-          telegram_id: medication.telegram_id,
-          scheduled_for: minute,
-          status: "pending"
-        }, {
-          onConflict: "medication_id,scheduled_for",
-          ignoreDuplicates: true
-        });
+// Сохраняем дозировку именно на момент создания записи.
+const details = decryptJson(medication.details_encrypted);
 
-      if (insertError) throw insertError;
+const { error: insertError } = await supabase
+  .from("medication_logs")
+  .upsert({
+    medication_id: medication.id,
+    telegram_id: medication.telegram_id,
+    scheduled_for: minute,
+    status: "pending",
+    dosage_snapshot: encryptJson(details.dosage || "")
+  }, {
+    onConflict: "medication_id,scheduled_for",
+    ignoreDuplicates: true
+  });
+
+if (insertError) throw insertError;
     }
 
     // Обрабатываем ожидающие напоминания.

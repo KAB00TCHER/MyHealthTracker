@@ -19,6 +19,7 @@ function validTimezone(value) {
 function validate(body) {
   const name = String(body.name || "").trim();
   const instructions = String(body.instructions || "").trim();
+  const dosage = String(body.dosage || "").trim();
   const times = body.times;
   const timezone = String(body.timezone || "Europe/Moscow");
 
@@ -28,6 +29,10 @@ function validate(body) {
 
   if (instructions.length > 300) {
     throw new Error("INVALID_INSTRUCTIONS");
+  }
+
+  if (dosage.length > 120) {
+    throw new Error("INVALID_DOSAGE");
   }
 
   if (
@@ -48,7 +53,11 @@ function validate(body) {
   }
 
   return {
-    details_encrypted: encryptJson({ name, instructions }),
+    details_encrypted: encryptJson({
+      name,
+      instructions,
+      dosage
+    }),
     schedule_times: times,
     timezone
   };
@@ -59,74 +68,85 @@ export default async function handler(req, res) {
 
   if (!["GET", "POST", "PATCH", "DELETE"].includes(req.method)) {
     res.setHeader("Allow", "GET, POST, PATCH, DELETE");
-    return res.status(405).json({ ok: false, error: "METHOD_NOT_ALLOWED" });
+    return res.status(405).json({
+      ok: false,
+      error: "METHOD_NOT_ALLOWED"
+    });
   }
 
   const auth = await authenticate(req, res);
   if (!auth) return;
 
-  // Медицинские данные доступны только самому пользователю.
+  // Медицинские данные доступны только самой Лере.
   if (auth.role !== "user") {
-    return res.status(403).json({ ok: false, error: "USER_ONLY" });
+    return res.status(403).json({
+      ok: false,
+      error: "USER_ONLY"
+    });
   }
 
   try {
     const db = auth.supabase;
 
-  
-if (req.method === "GET") {
-  const { data: medications, error } = await db
-    .from("medications")
-    .select("*")
-    .eq("telegram_id", auth.id)
-    .order("created_at", { ascending: false });
+    if (req.method === "GET") {
+      const { data: medications, error } = await db
+        .from("medications")
+        .select("*")
+        .eq("telegram_id", auth.id)
+        .order("created_at", { ascending: false });
 
-  if (error) throw error;
+      if (error) throw error;
 
-  const preparedMedications = (medications || []).map(m => ({
-    id: m.id,
-    ...decryptJson(m.details_encrypted),
-    times: m.schedule_times,
-    timezone: m.timezone,
-    active: m.active
-  }));
+      const preparedMedications = (medications || []).map(m => ({
+        id: m.id,
+        ...decryptJson(m.details_encrypted),
+        times: m.schedule_times,
+        timezone: m.timezone,
+        active: m.active
+      }));
 
-  const medicationMap = new Map(
-    preparedMedications.map(m => [
-      m.id,
-      {
-        name: m.name,
-        timezone: m.timezone
-      }
-    ])
-  );
+      const medicationMap = new Map(
+        preparedMedications.map(m => [
+          m.id,
+          {
+            name: m.name,
+            timezone: m.timezone
+          }
+        ])
+      );
 
-  const { data: logs, error: logsError } = await db
-    .from("medication_logs")
-    .select("id,medication_id,scheduled_for,status,reminder_sent_at,snoozed_until,acted_at")
-    .eq("telegram_id", auth.id)
-    .order("scheduled_for", { ascending: false })
-    .limit(100);
+      const { data: logs, error: logsError } = await db
+        .from("medication_logs")
+        .select(
+          "id,medication_id,scheduled_for,status,reminder_sent_at,snoozed_until,acted_at,dosage_snapshot"
+        )
+        .eq("telegram_id", auth.id)
+        .order("scheduled_for", { ascending: false })
+        .limit(100);
 
-  if (logsError) throw logsError;
+      if (logsError) throw logsError;
 
-  const preparedLogs = (logs || []).map(log => {
-    const medication = medicationMap.get(log.medication_id);
+      const preparedLogs = (logs || []).map(log => {
+        const medication = medicationMap.get(log.medication_id);
 
-    return {
-      ...log,
-      medication_name: medication?.name || "Неизвестный препарат",
-      timezone: medication?.timezone || "Europe/Moscow"
-    };
-  });
+        return {
+          ...log,
+          dosage: log.dosage_snapshot
+            ? decryptJson(log.dosage_snapshot)
+            : "",
+          medication_name:
+            medication?.name || "Неизвестный препарат",
+          timezone:
+            medication?.timezone || "Europe/Moscow"
+        };
+      });
 
-  return res.status(200).json({
-    ok: true,
-    medications: preparedMedications,
-    logs: preparedLogs
-  });
-}
-
+      return res.status(200).json({
+        ok: true,
+        medications: preparedMedications,
+        logs: preparedLogs
+      });
+    }
 
     if (req.method === "POST") {
       const values = validate(req.body || {});
@@ -142,19 +162,28 @@ if (req.method === "GET") {
 
       if (error) throw error;
 
-      return res.status(201).json({ ok: true, id: data.id });
+      return res.status(201).json({
+        ok: true,
+        id: data.id
+      });
     }
 
     const id = String(req.body?.id || "");
 
     if (!validId.test(id)) {
-      return res.status(400).json({ ok: false, error: "INVALID_ID" });
+      return res.status(400).json({
+        ok: false,
+        error: "INVALID_ID"
+      });
     }
 
     if (req.method === "DELETE") {
       const { error } = await db
         .from("medications")
-        .update({ active: false, updated_at: new Date().toISOString() })
+        .update({
+          active: false,
+          updated_at: new Date().toISOString()
+        })
         .eq("id", id)
         .eq("telegram_id", auth.id);
 
@@ -171,6 +200,33 @@ if (req.method === "GET") {
       update.active = req.body.active;
     }
 
+    // Отдельное изменение дозировки.
+    // Остальные данные карточки при этом не затрагиваются.
+    if (req.body.dosage !== undefined) {
+      const dosage = String(req.body.dosage || "").trim();
+
+      if (dosage.length > 120) {
+        throw new Error("INVALID_DOSAGE");
+      }
+
+      const { data: existing, error } = await db
+        .from("medications")
+        .select("details_encrypted")
+        .eq("id", id)
+        .eq("telegram_id", auth.id)
+        .single();
+
+      if (error) throw error;
+
+      const oldDetails = decryptJson(existing.details_encrypted);
+
+      update.details_encrypted = encryptJson({
+        ...oldDetails,
+        dosage
+      });
+    }
+
+    // Изменение остальных параметров карточки.
     if (
       req.body.name !== undefined ||
       req.body.instructions !== undefined ||
@@ -190,7 +246,9 @@ if (req.method === "GET") {
 
       const values = validate({
         name: req.body.name ?? oldDetails.name,
-        instructions: req.body.instructions ?? oldDetails.instructions,
+        instructions:
+          req.body.instructions ?? oldDetails.instructions,
+        dosage: req.body.dosage ?? oldDetails.dosage ?? "",
         times: req.body.times ?? existing.schedule_times,
         timezone: req.body.timezone ?? existing.timezone
       });
@@ -207,12 +265,14 @@ if (req.method === "GET") {
     if (error) throw error;
 
     return res.status(200).json({ ok: true });
+
   } catch (error) {
     console.error("Medications API:", error.message);
 
     const known = [
       "INVALID_MEDICATION_NAME",
       "INVALID_INSTRUCTIONS",
+      "INVALID_DOSAGE",
       "INVALID_TIMES",
       "DUPLICATE_TIMES",
       "INVALID_TIMEZONE"
