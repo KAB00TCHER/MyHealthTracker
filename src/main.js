@@ -586,49 +586,55 @@ function renderWeeklyReport(from, to) {
       <section class="report-day">
         <h2>${formatDate(date)}</h2>
 
-               <div class="report-medications">
-  <h3>Принимаемая терапия</h3>
+<div class="report-overview">
 
-  ${dayMedicationLogs.length
-    ? dayMedicationLogs.map(log => {
-        const time = new Date(
-          log.scheduled_for
-        ).toLocaleTimeString("ru-RU", {
-          timeZone: log.timezone || "Europe/Moscow",
-          hour: "2-digit",
-          minute: "2-digit"
-        });
+  <div class="report-medications">
+    <h3>Принимаемая терапия</h3>
 
-        const dosage = log.dosage
-          ? escapeHtml(log.dosage)
-          : "Дозировка не зафиксирована";
+    ${dayMedicationLogs.length
+      ? dayMedicationLogs.map(log => {
+          const time = new Date(
+            log.scheduled_for
+          ).toLocaleTimeString("ru-RU", {
+            timeZone: log.timezone || "Europe/Moscow",
+            hour: "2-digit",
+            minute: "2-digit"
+          });
 
-        return `
-          <div class="report-medication">
-            <span class="report-medication-info">
-              ${time} · <b>${escapeHtml(log.medication_name)}</b> · ${dosage}
-            </span>
-            <span class="report-medication-status">
-              ${medicationStatus(log)}
-            </span>
+          const dosage = log.dosage
+            ? escapeHtml(log.dosage)
+            : "Дозировка не зафиксирована";
+
+          return `
+            <div class="report-medication">
+              <span class="report-medication-info">
+                ${time} · <b>${escapeHtml(log.medication_name)}</b> · ${dosage}
+              </span>
+              <span class="report-medication-status">
+                ${medicationStatus(log)}
+              </span>
+            </div>
+          `;
+        }).join("")
+      : `<p class="report-empty">Нет запланированных приёмов.</p>`
+    }
+  </div>
+
+  <div class="report-answers">
+    <h3>Самочувствие за день</h3>
+
+    ${shortAnswers.length
+      ? shortAnswers.map(([key, value]) => `
+          <div class="report-answer">
+            <b>${escapeHtml(labels[key] || key)}:</b>
+            ${escapeHtml(value)}${["anxiety", "mood", "irritability", "energy"].includes(key) ? "/10" : ""}
           </div>
-        `;
-      }).join("")
-    : `<p class="report-empty">Нет запланированных приёмов.</p>`
-  }
-</div>
+        `).join("")
+      : `<p class="report-empty">Нет заполненных ответов анкеты.</p>`
+    }
+  </div>
 
-        <div class="report-answers">
-          ${shortAnswers.length
-            ? shortAnswers.map(([key, value]) => `
-<div class="report-answer">
-  <b>${escapeHtml(labels[key] || key)}:</b>
-  ${escapeHtml(value)}${["anxiety", "mood", "irritability", "energy"].includes(key) ? "/10" : ""}
 </div>
-              `).join("")
-            : `<p class="report-empty">Нет заполненных ответов анкеты.</p>`
-          }
-        </div>
 
         ${dayEvents.length ? `
           <div class="report-events">

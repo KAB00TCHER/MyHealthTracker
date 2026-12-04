@@ -584,3 +584,72 @@
     break-inside: avoid;
   }
 }
+
+
+/* Две колонки: терапия и показатели самочувствия */
+.report-overview {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 8px 0 12px;
+}
+
+.report-overview > div {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 10px;
+  background: #f7f5f3;
+  border-radius: 7px;
+}
+
+.report-overview h3 {
+  font-size: 9.5pt;
+  margin: 0 0 6px;
+}
+
+.report-medications,
+.report-answers {
+  margin: 0;
+}
+
+.report-medication {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 3px 0;
+  font-size: 8pt;
+  line-height: 1.25;
+  border-bottom: 1px solid #e4dfdb;
+}
+
+.report-medication:last-child {
+  border-bottom: 0;
+}
+
+.report-medication-info {
+  overflow-wrap: anywhere;
+}
+
+.report-medication-status {
+  font-size: 7.5pt;
+  color: #666;
+}
+
+.report-answer {
+  margin: 3px 0;
+  font-size: 9pt;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.report-day-notes {
+  margin-top: 12px;
+}
+
+@media print {
+  .report-overview {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
