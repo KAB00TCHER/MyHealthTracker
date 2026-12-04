@@ -547,46 +547,36 @@
 }
 
 .report-medications {
-  margin: 12px 0 16px;
-  padding: 9px 11px;
+  margin: 7px 0 9px;
+  padding: 6px 9px;
   background: #f7f5f3;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .report-medications h3 {
-  font-size: 11pt;
-  margin: 0 0 7px;
+  font-size: 9pt;
+  margin: 0 0 4px;
 }
 
 .report-medication {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 5px 0;
-  border-bottom: 1px solid #e4dfdb;
-  font-size: 10pt;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 8.5pt;
+  line-height: 1.25;
 }
 
-.report-medication:last-child {
-  border-bottom: 0;
+.report-medication-info {
+  min-width: 0;
 }
 
-.report-medication > div {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.report-medication > div:last-child {
-  text-align: right;
+.report-medication-status {
+  flex-shrink: 0;
   white-space: nowrap;
+  font-size: 8pt;
   color: #555;
-}
-
-.report-medication span {
-  font-size: 9pt;
-  color: #666;
 }
 
 @media print {

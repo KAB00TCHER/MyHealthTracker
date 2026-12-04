@@ -586,39 +586,37 @@ function renderWeeklyReport(from, to) {
       <section class="report-day">
         <h2>${formatDate(date)}</h2>
 
-                <div class="report-medications">
-          <h3>Принимаемая терапия</h3>
+               <div class="report-medications">
+  <h3>Принимаемая терапия</h3>
 
-          ${dayMedicationLogs.length
-            ? dayMedicationLogs.map(log => {
-                const time = new Date(
-                  log.scheduled_for
-                ).toLocaleTimeString("ru-RU", {
-                  timeZone: log.timezone || "Europe/Moscow",
-                  hour: "2-digit",
-                  minute: "2-digit"
-                });
+  ${dayMedicationLogs.length
+    ? dayMedicationLogs.map(log => {
+        const time = new Date(
+          log.scheduled_for
+        ).toLocaleTimeString("ru-RU", {
+          timeZone: log.timezone || "Europe/Moscow",
+          hour: "2-digit",
+          minute: "2-digit"
+        });
 
-                const dosage = log.dosage
-                  ? escapeHtml(log.dosage)
-                  : "Дозировка не зафиксирована";
+        const dosage = log.dosage
+          ? escapeHtml(log.dosage)
+          : "Дозировка не зафиксирована";
 
-                return `
-                  <article class="report-medication">
-                    <div>
-                      <b>${escapeHtml(log.medication_name)}</b>
-                      <span>${dosage}</span>
-                    </div>
-                    <div>
-                      <span>${time}</span>
-                      <span>${medicationStatus(log)}</span>
-                    </div>
-                  </article>
-                `;
-              }).join("")
-            : `<p class="report-empty">Запланированных приёмов нет.</p>`
-          }
-        </div>
+        return `
+          <div class="report-medication">
+            <span class="report-medication-info">
+              ${time} · <b>${escapeHtml(log.medication_name)}</b> · ${dosage}
+            </span>
+            <span class="report-medication-status">
+              ${medicationStatus(log)}
+            </span>
+          </div>
+        `;
+      }).join("")
+    : `<p class="report-empty">Нет запланированных приёмов.</p>`
+  }
+</div>
 
         <div class="report-answers">
           ${shortAnswers.length
