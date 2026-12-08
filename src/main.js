@@ -588,37 +588,7 @@ function renderWeeklyReport(from, to) {
 
 <div class="report-overview">
 
-  <div class="report-medications">
-    <h3>Принимаемая терапия</h3>
-
-    ${dayMedicationLogs.length
-      ? dayMedicationLogs.map(log => {
-          const time = new Date(
-            log.scheduled_for
-          ).toLocaleTimeString("ru-RU", {
-            timeZone: log.timezone || "Europe/Moscow",
-            hour: "2-digit",
-            minute: "2-digit"
-          });
-
-          const dosage = log.dosage
-            ? escapeHtml(log.dosage)
-            : "Дозировка не зафиксирована";
-
-          return `
-            <div class="report-medication">
-              <span class="report-medication-info">
-                ${time} · <b>${escapeHtml(log.medication_name)}</b> · ${dosage}
-              </span>
-              <span class="report-medication-status">
-                ${medicationStatus(log)}
-              </span>
-            </div>
-          `;
-        }).join("")
-      : `<p class="report-empty">Нет запланированных приёмов.</p>`
-    }
-  </div>
+ 
 
   <div class="report-answers">
     <h3>Самочувствие за день</h3>

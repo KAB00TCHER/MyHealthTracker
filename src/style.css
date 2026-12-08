@@ -612,29 +612,7 @@
   margin: 0;
 }
 
-.report-medication {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1px;
-  padding: 3px 0;
-  font-size: 8pt;
-  line-height: 1.25;
-  border-bottom: 1px solid #e4dfdb;
-}
 
-.report-medication:last-child {
-  border-bottom: 0;
-}
-
-.report-medication-info {
-  overflow-wrap: anywhere;
-}
-
-.report-medication-status {
-  font-size: 7.5pt;
-  color: #666;
-}
 
 .report-answer {
   margin: 3px 0;
