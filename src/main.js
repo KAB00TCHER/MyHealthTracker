@@ -475,51 +475,8 @@ function renderWeeklyReport(from, to) {
       new Date(a.occurred_at) - new Date(b.occurred_at)
     );
 
-  const medicationLogs = (historyData.medicationLogs || [])
-    .filter(log => {
-      const parts = new Intl.DateTimeFormat("en-CA", {
-        timeZone: log.timezone || "Europe/Moscow",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit"
-      }).formatToParts(new Date(log.scheduled_for));
 
-      const get = type =>
-        parts.find(part => part.type === type)?.value;
 
-      const date =
-        `${get("year")}-${get("month")}-${get("day")}`;
-
-      return date >= from && date <= to;
-    })
-    .sort((a, b) =>
-      new Date(a.scheduled_for) - new Date(b.scheduled_for)
-    );
-
-  function medicationDateKey(log) {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: log.timezone || "Europe/Moscow",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit"
-    }).formatToParts(new Date(log.scheduled_for));
-
-    const get = type =>
-      parts.find(part => part.type === type)?.value;
-
-    return `${get("year")}-${get("month")}-${get("day")}`;
-  }
-
-  function medicationStatus(log) {
-    if (log.status === "taken") return "Принято";
-    if (log.status === "skipped") return "Не принято";
-
-    if (new Date(log.scheduled_for).getTime() <= Date.now()) {
-      return "Нет отметки";
-    }
-
-    return "Ожидает";
-  }
 
 
   const names = {
@@ -552,8 +509,7 @@ function renderWeeklyReport(from, to) {
     ...entries.map(entry => entry.entry_date),
     ...eventsInPeriod.map(event =>
       localDate(new Date(event.occurred_at))
-    ),
-    ...medicationLogs.map(medicationDateKey)
+    )
   ])].sort();
 
   const daysHtml = dayKeys.map(date => {
@@ -564,9 +520,7 @@ function renderWeeklyReport(from, to) {
       localDate(new Date(event.occurred_at)) === date
     );
 
-        const dayMedicationLogs = medicationLogs.filter(
-      log => medicationDateKey(log) === date
-    );
+      
 
     const shortAnswers = Object.entries(answers).filter(
       ([key, value]) =>
@@ -706,18 +660,18 @@ document.querySelector("#downloadReportPDF").addEventListener(
       const options = {
         margin: [10, 10, 10, 10],
 
-        image: {
-          type: "jpeg",
-          quality: 0.98
-        },
+image: {
+  type: "jpeg",
+  quality: 0.7
+},
 
-        html2canvas: {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: "#ffffff",
-          scrollY: 0,
-          windowWidth: report.scrollWidth
-        },
+html2canvas: {
+  scale: 1,
+  useCORS: true,
+  backgroundColor: "#ffffff",
+  scrollY: 0,
+  windowWidth: report.scrollWidth
+},
 
         jsPDF: {
           unit: "mm",
